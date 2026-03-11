@@ -1,0 +1,569 @@
+import React, { useState } from 'react';
+
+const App = () => {
+  const [stage, setStage] = useState('welcome');
+  const [currentQuestion, setCurrentQuestion] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generationPhase, setGenerationPhase] = useState('analyzing');
+  const [strategicOutput, setStrategicOutput] = useState(null);
+  const [aiAnalysis, setAiAnalysis] = useState(null);
+  const [generatedDocs, setGeneratedDocs] = useState({});
+  const [activeDocTab, setActiveDocTab] = useState('mission');
+  const [isGeneratingDoc, setIsGeneratingDoc] = useState(false);
+  const [textInputValue, setTextInputValue] = useState('');
+
+  const intakeQuestions = [
+    {
+      id: 'entity_type',
+      category: 'IDENTITY',
+      question: 'What best describes your organization?',
+      subtext: 'This helps us map your operational state space',
+      options: [
+        { value: 'startup_idea', label: 'Pre-launch / Idea Stage', icon: '💡' },
+        { value: 'startup_early', label: 'Early-Stage Startup (0-2 years)', icon: '🚀' },
+        { value: 'startup_growth', label: 'Growth-Stage Startup (2-5 years)', icon: '📈' },
+        { value: 'smb', label: 'Small/Medium Business', icon: '🏢' },
+        { value: 'enterprise', label: 'Enterprise / Corporation', icon: '🏛️' },
+        { value: 'individual', label: 'Individual / Consultant', icon: '👤' },
+      ]
+    },
+    {
+      id: 'industry',
+      category: 'DOMAIN',
+      question: 'What industry or domain do you operate in?',
+      subtext: 'Different industries have different regime dynamics',
+      options: [
+        { value: 'technology', label: 'Technology / Software', icon: '💻' },
+        { value: 'finance', label: 'Finance / FinTech', icon: '💰' },
+        { value: 'healthcare', label: 'Healthcare / BioTech', icon: '🏥' },
+        { value: 'media', label: 'Media / Entertainment / Music', icon: '🎬' },
+        { value: 'retail', label: 'Retail / E-Commerce', icon: '🛒' },
+        { value: 'manufacturing', label: 'Manufacturing / Industrial', icon: '🏭' },
+        { value: 'services', label: 'Professional Services', icon: '💼' },
+        { value: 'other', label: 'Other', icon: '🌐' },
+      ]
+    },
+    {
+      id: 'company_name',
+      category: 'IDENTITY',
+      question: 'What is your company or project name?',
+      subtext: "We'll use this to personalize your strategic documents",
+      type: 'text',
+      placeholder: 'Enter your company or project name...'
+    },
+    {
+      id: 'description',
+      category: 'VALUE PROPOSITION',
+      question: 'In one or two sentences, what do you do?',
+      subtext: 'Describe your core offering or mission',
+      type: 'textarea',
+      placeholder: 'We help [target customer] achieve [outcome] by [method]...'
+    },
+    {
+      id: 'primary_challenge',
+      category: 'STATE ANALYSIS',
+      question: 'What is your primary strategic challenge right now?',
+      subtext: 'The challenge you need to solve — your current "collapse point"',
+      options: [
+        { value: 'launch', label: 'Launching something new', icon: '🎯' },
+        { value: 'growth', label: 'Accelerating growth', icon: '⚡' },
+        { value: 'positioning', label: 'Clarifying positioning / differentiation', icon: '🧭' },
+        { value: 'fundraising', label: 'Raising capital / Investor readiness', icon: '💵' },
+        { value: 'operations', label: 'Optimizing operations / efficiency', icon: '⚙️' },
+        { value: 'decision', label: 'Making a critical decision', icon: '🔀' },
+        { value: 'pivot', label: 'Considering a pivot or major change', icon: '🔄' },
+        { value: 'scale', label: 'Scaling without breaking', icon: '📊' },
+      ]
+    },
+    {
+      id: 'uncertainty_level',
+      category: 'SUPERPOSITION',
+      question: 'How would you describe your current level of uncertainty?',
+      subtext: 'In quantum terms: how many states are you simultaneously occupying?',
+      options: [
+        { value: 'low', label: 'Low — Clear path, just need execution', icon: '🎯' },
+        { value: 'moderate', label: 'Moderate — Some unknowns, but manageable', icon: '🌤️' },
+        { value: 'high', label: 'High — Many possible paths, unclear which is best', icon: '🌫️' },
+        { value: 'extreme', label: 'Extreme — Fundamental uncertainty about direction', icon: '🌪️' },
+      ]
+    },
+    {
+      id: 'time_horizon',
+      category: 'TEMPORAL REGIME',
+      question: 'What is your primary time horizon for this challenge?',
+      subtext: 'Different time horizons require different optimization strategies',
+      options: [
+        { value: 'immediate', label: 'Immediate (days to weeks)', icon: '⏱️' },
+        { value: 'short', label: 'Short-term (1-3 months)', icon: '📅' },
+        { value: 'medium', label: 'Medium-term (3-12 months)', icon: '📆' },
+        { value: 'long', label: 'Long-term (1-3 years)', icon: '🗓️' },
+        { value: 'strategic', label: 'Strategic (3+ years)', icon: '🔭' },
+      ]
+    },
+    {
+      id: 'resources',
+      category: 'CONSTRAINT MAPPING',
+      question: 'What is your primary constraint?',
+      subtext: 'Constraints shape which states are accessible',
+      options: [
+        { value: 'capital', label: 'Capital / Funding', icon: '💸' },
+        { value: 'time', label: 'Time / Speed to market', icon: '⏰' },
+        { value: 'talent', label: 'Talent / Team capacity', icon: '👥' },
+        { value: 'knowledge', label: 'Knowledge / Expertise', icon: '🧠' },
+        { value: 'market', label: 'Market access / Distribution', icon: '🌍' },
+        { value: 'none', label: 'No major constraints', icon: '✨' },
+      ]
+    },
+    {
+      id: 'target_customer',
+      category: 'MARKET STATE',
+      question: 'Who is your primary target customer?',
+      subtext: 'Be specific — the more precise, the better the analysis',
+      type: 'textarea',
+      placeholder: 'e.g., "Series A SaaS founders who need to optimize their go-to-market strategy"'
+    },
+    {
+      id: 'outcome_priority',
+      category: 'OPTIMIZATION TARGET',
+      question: 'What outcome matters most to you right now?',
+      subtext: 'Your optimization target — what are we solving for?',
+      options: [
+        { value: 'revenue', label: 'Revenue / Profitability', icon: '💰' },
+        { value: 'growth', label: 'Growth / Market share', icon: '📈' },
+        { value: 'clarity', label: 'Clarity / Strategic direction', icon: '🧭' },
+        { value: 'resilience', label: 'Resilience / Risk reduction', icon: '🛡️' },
+        { value: 'speed', label: 'Speed / Time to value', icon: '⚡' },
+        { value: 'impact', label: 'Impact / Mission advancement', icon: '🌟' },
+      ]
+    },
+  ];
+
+  const callClaudeAPI = async (prompt) => {
+    try {
+      const response = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt })
+      });
+      const data = await response.json();
+      return data.content?.[0]?.text || data.text || null;
+    } catch (error) {
+      console.error('API error:', error);
+      return null;
+    }
+  };
+
+  const generateAIAnalysis = async (answers, basicAnalysis) => {
+    const prompt = `You are the E3 Quantum Strategy Engine. Analyze this organization:
+
+COMPANY: ${answers.company_name || 'Unnamed'}
+DESCRIPTION: ${answers.description || 'Not provided'}
+ENTITY TYPE: ${answers.entity_type}
+INDUSTRY: ${answers.industry}
+CHALLENGE: ${answers.primary_challenge}
+UNCERTAINTY: ${answers.uncertainty_level}
+TIME HORIZON: ${answers.time_horizon}
+CONSTRAINT: ${answers.resources}
+TARGET CUSTOMER: ${answers.target_customer || 'Not specified'}
+OPTIMIZATION TARGET: ${answers.outcome_priority}
+DETECTED REGIME: ${basicAnalysis.regime.regime}
+
+Provide strategic analysis with:
+## QUANTUM STATE ANALYSIS
+[2-3 paragraphs on their state space]
+
+## REGIME-SPECIFIC STRATEGY
+[4 actionable strategies]
+
+## ENTANGLED VARIABLES
+[3-4 non-obvious correlations]
+
+## STATE COLLAPSE TRIGGERS
+[Actions to collapse uncertainty]
+
+## 90-DAY PRIORITIES
+[3 specific actions with metrics]
+
+Be specific. Use quantum metaphors practically.`;
+
+    return await callClaudeAPI(prompt);
+  };
+
+  const generateDocument = async (docType, answers, basicAnalysis) => {
+    setIsGeneratingDoc(true);
+    
+    const prompts = {
+      mission: `Generate for ${answers.company_name || 'Organization'} (${answers.industry}, ${answers.description || 'no description'}):
+## MISSION STATEMENT
+## VISION STATEMENT
+## CORE VALUES (5)
+## STRATEGIC THESIS
+## POSITIONING STATEMENT`,
+      pitch: `Generate 12-slide pitch deck for ${answers.company_name || 'Organization'}: Title, Problem, Solution, Market, Product, Business Model, Traction, Competition, GTM, Team, Financials, Ask. Include speaker notes.`,
+      strategy: `Generate 90-day plan for ${answers.company_name || 'Organization'} facing ${answers.primary_challenge}, constrained by ${answers.resources}: 30-day priorities, 60-day milestones, 90-day goals, critical decisions, regime triggers.`,
+      whitepaper: `Generate white paper outline for ${answers.company_name || 'Organization'} (${answers.description || 'no description'}): Title, Executive Summary, Problem, Paradigm Shift, Solution, Opportunity, Conclusion.`
+    };
+
+    const content = await callClaudeAPI(prompts[docType]);
+    if (content) {
+      setGeneratedDocs(prev => ({ ...prev, [docType]: content }));
+    }
+    setIsGeneratingDoc(false);
+  };
+
+  const buildQuantumAnalysis = (a) => {
+    const entityLabels = { startup_idea: 'Pre-Launch Venture', startup_early: 'Early-Stage Startup', startup_growth: 'Growth-Stage Company', smb: 'Small/Medium Business', enterprise: 'Enterprise', individual: 'Individual' };
+    const industryLabels = { technology: 'Technology', finance: 'Finance', healthcare: 'Healthcare', media: 'Media & Entertainment', retail: 'Retail', manufacturing: 'Manufacturing', services: 'Professional Services', other: 'Cross-Industry' };
+    const challengeLabels = { launch: 'Launch Strategy', growth: 'Growth Acceleration', positioning: 'Strategic Positioning', fundraising: 'Capital Formation', operations: 'Operational Optimization', decision: 'Critical Decision', pivot: 'Strategic Transformation', scale: 'Scalable Architecture' };
+
+    const uncertaintyScore = { low: 1, moderate: 2, high: 3, extreme: 4 }[a.uncertainty_level] || 2;
+    const regimes = {
+      fundraising: { regime: 'Capital Formation Regime', description: 'External validation required to transition.', strategies: ['Collapse narrative to single thesis', 'Map investor archetypes', 'Build regime-aware materials', 'Establish milestone triggers'] },
+      launch: { regime: 'Market Entry Regime', description: 'Superposition between idea and reality.', strategies: ['Define minimum viable collapse', 'Map entangled variables', 'Build iteration architecture', 'Establish pivot triggers'] },
+      positioning: { regime: 'Differentiation Regime', description: 'Value across perception distribution.', strategies: ['Map category perception', 'Find unoccupied positions', 'Design attention-collapsing messaging', 'Build consistency protocols'] },
+      growth: { regime: 'Growth Acceleration Regime', description: 'Amplify signal while managing chaos.', strategies: ['Identify high-impact levers', 'Build scalable systems', 'Map growth-stability entanglement', 'Establish circuit breakers'] },
+      default: { regime: 'General Strategic Regime', description: 'Complex state space requiring optimization.', strategies: ['Map operational state space', 'Identify high-probability paths', 'Build uncertainty-valid frameworks', 'Establish signal systems'] }
+    };
+
+    return {
+      companyName: a.company_name || 'Your Organization',
+      description: a.description || '',
+      entityType: entityLabels[a.entity_type] || 'Organization',
+      industry: industryLabels[a.industry] || 'Cross-Industry',
+      challenge: challengeLabels[a.primary_challenge] || 'Strategic Challenge',
+      uncertaintyLevel: a.uncertainty_level,
+      timeHorizon: a.time_horizon,
+      complexityIndex: ((uncertaintyScore + ({ immediate: 5, short: 4, medium: 3, long: 2, strategic: 1 }[a.time_horizon] || 3)) / 2).toFixed(1),
+      regime: regimes[a.primary_challenge] || regimes.default,
+      stateCount: Math.pow(2, uncertaintyScore + 2),
+      optimizationTarget: a.outcome_priority,
+    };
+  };
+
+  const generateStrategicOutput = async () => {
+    setIsGenerating(true);
+    setGenerationPhase('analyzing');
+    await new Promise(r => setTimeout(r, 1500));
+    
+    const basicOutput = buildQuantumAnalysis(answers);
+    setStrategicOutput(basicOutput);
+    
+    setGenerationPhase('deepAnalysis');
+    const aiResult = await generateAIAnalysis(answers, basicOutput);
+    setAiAnalysis(aiResult);
+    
+    setGenerationPhase('complete');
+    await new Promise(r => setTimeout(r, 500));
+    
+    setIsGenerating(false);
+    setStage('results');
+  };
+
+  const handleAnswer = (questionId, value) => {
+    setAnswers(prev => ({ ...prev, [questionId]: value }));
+    setTextInputValue('');
+    if (currentQuestion < intakeQuestions.length - 1) {
+      setCurrentQuestion(prev => prev + 1);
+    } else {
+      generateStrategicOutput();
+    }
+  };
+
+  const handleBack = () => {
+    if (currentQuestion > 0) {
+      setCurrentQuestion(prev => prev - 1);
+      setTextInputValue(answers[intakeQuestions[currentQuestion - 1].id] || '');
+    }
+  };
+
+  const resetEngine = () => {
+    setStage('welcome');
+    setCurrentQuestion(0);
+    setAnswers({});
+    setStrategicOutput(null);
+    setAiAnalysis(null);
+    setGeneratedDocs({});
+    setTextInputValue('');
+  };
+
+  const WelcomeScreen = () => (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-6">
+      <div className="max-w-2xl w-full">
+        <div className="text-center mb-12">
+          <div className="inline-flex items-center gap-2 px-4 py-2 bg-cyan-500/10 border border-cyan-500/30 rounded-full mb-6">
+            <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></div>
+            <span className="text-cyan-400 text-sm font-medium">E3 QUANTUM RESEARCH</span>
+          </div>
+          <h1 className="text-5xl font-bold text-white mb-4">
+            Quantum Strategy<span className="block text-cyan-400">Engine</span>
+          </h1>
+          <p className="text-xl text-slate-400 mb-2">Your business exists in superposition.</p>
+          <p className="text-lg text-slate-500">We'll help you launch from it.</p>
+        </div>
+
+        <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-8 mb-8">
+          <h2 className="text-lg font-semibold text-white mb-4">Powered by AI + Quantum Frameworks:</h2>
+          <div className="space-y-4">
+            {[
+              { num: '01', title: 'Map Your State Space', desc: 'Answer strategic questions' },
+              { num: '02', title: 'AI Quantum Analysis', desc: 'Claude AI applies E3 methodology' },
+              { num: '03', title: 'Generate Documents', desc: 'Mission, pitch decks, plans — instantly' },
+            ].map((step, i) => (
+              <div key={i} className="flex items-start gap-4">
+                <div className="w-10 h-10 rounded-lg bg-cyan-500/20 flex items-center justify-center flex-shrink-0">
+                  <span className="text-cyan-400 font-mono text-sm">{step.num}</span>
+                </div>
+                <div>
+                  <h3 className="text-white font-medium">{step.title}</h3>
+                  <p className="text-slate-400 text-sm">{step.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <button onClick={() => setStage('intake')} className="w-full py-4 bg-gradient-to-r from-cyan-500 to-emerald-500 text-white font-semibold rounded-xl hover:from-cyan-400 hover:to-emerald-400 transition-all duration-300 shadow-lg shadow-cyan-500/25">
+          Begin Strategic Analysis →
+        </button>
+        <p className="text-center text-slate-500 text-sm mt-6">Interfacing Imagination and Mathematics</p>
+      </div>
+    </div>
+  );
+
+  const IntakeScreen = () => {
+    const q = intakeQuestions[currentQuestion];
+    const progress = ((currentQuestion + 1) / intakeQuestions.length) * 100;
+
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex flex-col">
+        <div className="p-6 border-b border-slate-700">
+          <div className="max-w-3xl mx-auto flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></div>
+              <span className="text-cyan-400 text-sm font-medium">E3 QUANTUM ENGINE</span>
+            </div>
+            <div className="text-slate-400 text-sm">Question {currentQuestion + 1} of {intakeQuestions.length}</div>
+          </div>
+          <div className="max-w-3xl mx-auto mt-4">
+            <div className="h-1 bg-slate-700 rounded-full overflow-hidden">
+              <div className="h-full bg-gradient-to-r from-cyan-500 to-emerald-500 transition-all duration-500" style={{ width: `${progress}%` }}></div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="max-w-2xl w-full">
+            <div className="mb-8">
+              <div className="inline-block px-3 py-1 bg-purple-500/20 border border-purple-500/30 rounded-full mb-4">
+                <span className="text-purple-400 text-xs font-medium tracking-wider">{q.category}</span>
+              </div>
+              <h2 className="text-3xl font-bold text-white mb-3">{q.question}</h2>
+              <p className="text-slate-400">{q.subtext}</p>
+            </div>
+
+            {q.type === 'text' || q.type === 'textarea' ? (
+              <div className="space-y-4">
+                {q.type === 'text' ? (
+                  <input type="text" value={textInputValue} onChange={(e) => setTextInputValue(e.target.value)} placeholder={q.placeholder}
+                    className="w-full p-4 bg-slate-800/50 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                    onKeyPress={(e) => e.key === 'Enter' && textInputValue.trim() && handleAnswer(q.id, textInputValue.trim())} />
+                ) : (
+                  <textarea value={textInputValue} onChange={(e) => setTextInputValue(e.target.value)} placeholder={q.placeholder} rows={4}
+                    className="w-full p-4 bg-slate-800/50 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none resize-none" />
+                )}
+                <button onClick={() => textInputValue.trim() && handleAnswer(q.id, textInputValue.trim())} disabled={!textInputValue.trim()}
+                  className="w-full py-3 bg-gradient-to-r from-cyan-500 to-emerald-500 text-white font-semibold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed">
+                  Continue →
+                </button>
+              </div>
+            ) : (
+              <div className="grid gap-3">
+                {q.options.map((option, i) => (
+                  <button key={i} onClick={() => handleAnswer(q.id, option.value)}
+                    className="w-full p-4 bg-slate-800/50 border border-slate-700 rounded-xl hover:border-cyan-500/50 hover:bg-slate-800 transition-all text-left group">
+                    <div className="flex items-center gap-4">
+                      <span className="text-2xl">{option.icon}</span>
+                      <span className="text-white font-medium group-hover:text-cyan-400 transition-colors">{option.label}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {currentQuestion > 0 && (
+              <button onClick={handleBack} className="mt-6 text-slate-400 hover:text-white transition-colors text-sm">← Back</button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const GeneratingScreen = () => (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-6">
+      <div className="text-center">
+        <div className="relative w-32 h-32 mx-auto mb-8">
+          <div className="absolute inset-0 border-4 border-cyan-500/20 rounded-full"></div>
+          <div className="absolute inset-0 border-4 border-transparent border-t-cyan-400 rounded-full animate-spin"></div>
+          <div className="absolute inset-4 border-4 border-transparent border-t-emerald-400 rounded-full animate-spin" style={{ animationDirection: 'reverse', animationDuration: '1.5s' }}></div>
+          <div className="absolute inset-8 border-4 border-transparent border-t-purple-400 rounded-full animate-spin" style={{ animationDuration: '2s' }}></div>
+          <div className="absolute inset-0 flex items-center justify-center"><span className="text-2xl">⚛️</span></div>
+        </div>
+        <h2 className="text-2xl font-bold text-white mb-3">
+          {generationPhase === 'analyzing' && 'Mapping State Space'}
+          {generationPhase === 'deepAnalysis' && 'AI Deep Analysis'}
+          {generationPhase === 'complete' && 'Finalizing Output'}
+        </h2>
+        <p className="text-slate-400 mb-6">
+          {generationPhase === 'analyzing' && 'Applying quantum frameworks...'}
+          {generationPhase === 'deepAnalysis' && 'Claude AI generating insights...'}
+          {generationPhase === 'complete' && 'Preparing dashboard...'}
+        </p>
+      </div>
+    </div>
+  );
+
+  const ResultsScreen = () => {
+    const o = strategicOutput;
+    const docTabs = [
+      { id: 'mission', label: 'Mission & Vision', icon: '✨' },
+      { id: 'pitch', label: 'Pitch Deck', icon: '📊' },
+      { id: 'strategy', label: '90-Day Plan', icon: '🎯' },
+      { id: 'whitepaper', label: 'White Paper', icon: '📄' },
+    ];
+
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+        <div className="p-6 border-b border-slate-700">
+          <div className="max-w-5xl mx-auto flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-2 h-2 bg-emerald-400 rounded-full"></div>
+              <span className="text-emerald-400 text-sm font-medium">ANALYSIS COMPLETE</span>
+            </div>
+            <button onClick={resetEngine} className="text-slate-400 hover:text-white text-sm">New Analysis →</button>
+          </div>
+        </div>
+
+        <div className="max-w-5xl mx-auto p-6 space-y-6">
+          <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-6">
+            <div className="flex items-start justify-between mb-6">
+              <div>
+                <h1 className="text-3xl font-bold text-white mb-2">{o.companyName}</h1>
+                <p className="text-slate-400">{o.entityType} • {o.industry}</p>
+                {o.description && <p className="text-slate-300 mt-2 max-w-2xl">{o.description}</p>}
+              </div>
+              <div className="text-right">
+                <div className="text-4xl font-bold text-cyan-400">{o.stateCount}</div>
+                <div className="text-sm text-slate-400">Possible States</div>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {[
+                { label: 'Challenge', value: o.challenge, color: 'text-cyan-400' },
+                { label: 'Uncertainty', value: o.uncertaintyLevel, color: 'text-purple-400' },
+                { label: 'Time Horizon', value: o.timeHorizon, color: 'text-emerald-400' },
+                { label: 'Complexity', value: o.complexityIndex + '/5', color: 'text-amber-400' },
+              ].map((item, i) => (
+                <div key={i} className="bg-slate-900/50 rounded-xl p-4">
+                  <div className="text-slate-400 text-xs mb-1">{item.label}</div>
+                  <div className={`${item.color} font-semibold capitalize`}>{item.value}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-gradient-to-br from-cyan-500/10 to-purple-500/10 border border-cyan-500/30 rounded-2xl p-6">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 bg-cyan-500/20 rounded-lg flex items-center justify-center"><span className="text-xl">🌀</span></div>
+              <div>
+                <h2 className="text-lg font-bold text-white">{o.regime.regime}</h2>
+                <p className="text-cyan-400 text-sm">Current Operating Regime</p>
+              </div>
+            </div>
+            <p className="text-slate-300 mb-4">{o.regime.description}</p>
+            <div className="grid md:grid-cols-2 gap-3">
+              {o.regime.strategies.map((s, i) => (
+                <div key={i} className="flex items-start gap-3 bg-slate-800/30 rounded-lg p-3">
+                  <div className="w-6 h-6 bg-cyan-500/20 rounded-full flex items-center justify-center flex-shrink-0">
+                    <span className="text-cyan-400 text-xs font-bold">{i + 1}</span>
+                  </div>
+                  <p className="text-slate-300 text-sm">{s}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {aiAnalysis && (
+            <div className="bg-slate-800/50 border border-purple-500/30 rounded-2xl p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 bg-purple-500/20 rounded-lg flex items-center justify-center"><span className="text-xl">🧠</span></div>
+                <div>
+                  <h2 className="text-lg font-bold text-white">AI Deep Analysis</h2>
+                  <p className="text-purple-400 text-sm">Powered by Claude</p>
+                </div>
+              </div>
+              <pre className="whitespace-pre-wrap text-slate-300 text-sm font-sans leading-relaxed bg-slate-900/50 rounded-xl p-4 overflow-auto max-h-96">{aiAnalysis}</pre>
+            </div>
+          )}
+
+          <div className="bg-slate-800/50 border border-slate-700 rounded-2xl overflow-hidden">
+            <div className="p-6 border-b border-slate-700">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-emerald-500/20 rounded-lg flex items-center justify-center"><span className="text-xl">📝</span></div>
+                <div>
+                  <h2 className="text-lg font-bold text-white">Document Generator</h2>
+                  <p className="text-emerald-400 text-sm">AI-powered strategic documents</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="flex border-b border-slate-700 overflow-x-auto">
+              {docTabs.map((tab) => (
+                <button key={tab.id} onClick={() => setActiveDocTab(tab.id)}
+                  className={`flex-1 min-w-max px-4 py-3 text-sm font-medium transition-colors ${activeDocTab === tab.id ? 'text-cyan-400 border-b-2 border-cyan-400 bg-slate-800/50' : 'text-slate-400 hover:text-white'}`}>
+                  <span className="mr-2">{tab.icon}</span>{tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="p-6">
+              {generatedDocs[activeDocTab] ? (
+                <div className="bg-slate-900/50 rounded-xl p-4">
+                  <pre className="whitespace-pre-wrap text-slate-300 text-sm font-sans leading-relaxed overflow-auto max-h-96">{generatedDocs[activeDocTab]}</pre>
+                  <div className="mt-4 flex gap-3 flex-wrap">
+                    <button onClick={() => navigator.clipboard.writeText(generatedDocs[activeDocTab])} className="px-4 py-2 bg-slate-700 text-white text-sm rounded-lg hover:bg-slate-600">📋 Copy</button>
+                    <button onClick={() => generateDocument(activeDocTab, answers, strategicOutput)} className="px-4 py-2 bg-cyan-500/20 text-cyan-400 text-sm rounded-lg hover:bg-cyan-500/30">🔄 Regenerate</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-12">
+                  <p className="text-slate-400 mb-4">Generate a personalized {docTabs.find(t => t.id === activeDocTab)?.label.toLowerCase()}</p>
+                  <button onClick={() => generateDocument(activeDocTab, answers, strategicOutput)} disabled={isGeneratingDoc}
+                    className="px-6 py-3 bg-gradient-to-r from-cyan-500 to-emerald-500 text-white font-semibold rounded-xl disabled:opacity-50">
+                    {isGeneratingDoc ? <span className="flex items-center gap-2"><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>Generating...</span> : `Generate ${docTabs.find(t => t.id === activeDocTab)?.label} →`}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="text-center py-8">
+            <p className="text-slate-400 mb-4">Ready to launch from superposition?</p>
+            <a href="https://www.e3quantum.com" className="inline-block px-8 py-4 bg-gradient-to-r from-cyan-500 to-emerald-500 text-white font-semibold rounded-xl hover:from-cyan-400 hover:to-emerald-400 shadow-lg shadow-cyan-500/25">
+              Contact E3 Quantum Research →
+            </a>
+            <p className="text-slate-500 text-sm mt-4">info@e3quantum.com</p>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  if (isGenerating) return <GeneratingScreen />;
+  if (stage === 'intake') return <IntakeScreen />;
+  if (stage === 'results') return <ResultsScreen />;
+  return <WelcomeScreen />;
+};
+
+export default App;
